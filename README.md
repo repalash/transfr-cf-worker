@@ -1,7 +1,7 @@
 # transfr.one worker
 
 A Cloudflare Worker for dead-simple, temporary file transfer: `PUT` a file, get
-back a URL, and the file is gone after 24 hours. Files
+back a URL, and the file is gone after 7 days. Files
 are stored in [R2](https://developers.cloudflare.com/r2/) and can be encrypted
 end-to-end in the browser (OpenPGP) before they ever leave the machine.
 
@@ -122,11 +122,13 @@ npm run build      # bundles as a deploy would, without deploying
 Install [wrangler](https://developers.cloudflare.com/workers/wrangler/get-started/)
 and log in with `wrangler login`.
 
-1. Create the bucket and have R2 clean up after itself:
+1. Create the bucket and have R2 clean up after itself: files after 7 days (the
+   same as `R2_DEFAULT_FILE_TTL`), and the parts of a large upload that was
+   never completed after 1 day:
 
    ```sh
    wrangler r2 bucket create transfr-temp-store
-   wrangler r2 bucket lifecycle add transfr-temp-store expire-1-day "" --expire-days 1
+   wrangler r2 bucket lifecycle add transfr-temp-store expire-7-days "" --expire-days 7 --abort-multipart-days 1
    ```
 
 2. Point `wrangler.toml` at it: set `bucket_name` under `[[r2_buckets]]`, and
@@ -168,7 +170,7 @@ Variables in `wrangler.toml` under `[vars]`:
 | `R2_DEFAULT_NAMESPACE`   | –          | Name of the R2 binding to store files in (required).            |
 | `R2_MAX_FILE_SIZE_BYTES` | `21000000` | Largest accepted upload with a `Content-Length`; streamed straight to R2. |
 | `R2_MAX_BUFFERED_FILE_SIZE_BYTES` | `21000000` | Largest upload without a `Content-Length` (chunked) or sent as a form, both of which are buffered in memory. Capped at `R2_MAX_FILE_SIZE_BYTES`. |
-| `R2_MAX_MULTIPART_FILE_SIZE_BYTES` | `262144000` | Largest file sent in parts and joined into one (250 MB). The page does this for files over `R2_MAX_FILE_SIZE_BYTES`; scripts can too, see the guide. |
+| `R2_MAX_MULTIPART_FILE_SIZE_BYTES` | `262144000` | Largest file sent in parts and joined into one (250 MB; `wrangler.toml` sets 2 GB). The page does this for files over `R2_MAX_FILE_SIZE_BYTES`; scripts can too, see the guide. |
 | `R2_MULTIPART_PART_SIZE_BYTES` | `52428800` | Size of every part but the last (50 MB); at least 5 MB, at most `R2_MAX_FILE_SIZE_BYTES`. |
 | `R2_DEFAULT_FILE_TTL`    | `604800`   | File lifetime in seconds.                                       |
 | `RAW_ONLY_HOSTS`         | –          | Hosts that always serve bytes, never the HTML page, e.g. for embedding. |
