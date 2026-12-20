@@ -14,6 +14,11 @@ function promptPassphrase() {
   return null;
 }
 
+// Encryption reads the whole file into the page's memory: a 1.5 GB file crashed
+// a Chromium tab (2026-12-20). A larger file goes up without it, or encrypted
+// beforehand with gpg (see the guide).
+const MAX_ENCRYPT_BYTES = 500 * 1024 * 1024;
+
 // The server accepts names up to 256 characters and 960 once percent encoded.
 // Stay well inside both, leaving room for the ".pgp" an encrypted upload adds.
 const MAX_NAME_CHARS = 200;
@@ -194,6 +199,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // A renamed view of the same data: nothing is copied into memory.
     let upFile = new File([file], filename, {type: file.type || "application/octet-stream"});
 
+    if (doEncrypt && file.size > MAX_ENCRYPT_BYTES) {
+      alert("Files over " + formatBytes(MAX_ENCRYPT_BYTES) + " cannot be encrypted in the browser. " +
+        "Turn off encryption with the 🔐 button, or encrypt the file first (gpg -c), then upload it.");
+      return false;
+    }
     if (doEncrypt) {
       const passphrase = promptPassphrase();
       if (!passphrase) return false;

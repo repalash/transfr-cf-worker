@@ -77,7 +77,7 @@ html/            the pages, as plain files with {{TOKEN}} placeholders
   access.html      what a browser sees for an uploaded file, with PGP decryption
   llms.txt         the usage guide as plain text, for curl, scripts and AI agents
 public/assets/   static files for the pages, served by Cloudflare directly
-  index.js         landing page script: drop, paste, encrypt, upload
+  index.js         landing page script: drop, paste, encrypt (up to 500 MB), upload
   access.js        file page script: download and decrypt
   openpgp.min.js   OpenPGP.js, pinned by an integrity hash (see NOTICE.md)
   style.css, fonts/
