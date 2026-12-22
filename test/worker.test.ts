@@ -837,6 +837,7 @@ describe("access page", () => {
     }
     for (const [name, type] of [
       ["/app.zip", "application/zip"],
+      ["/notes.txt", "Text/Plain"],
       ["/logo.svg", "image/svg+xml"],
       ["/clip.mp4.pgp", "video/mp4"],
     ]) {

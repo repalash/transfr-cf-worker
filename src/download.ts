@@ -107,7 +107,7 @@ function prefersAccessPage(request: Request, url: URL, config: Config): boolean 
  * page, whose tags give the preview its name and size.
  */
 function isMediaPreview(request: Request, contentType: string): boolean {
-  return !request.headers.has("sec-fetch-dest") && isInlineSafe(contentType) && !contentType.startsWith("text/")
+  return !request.headers.has("sec-fetch-dest") && /^\s*(image|video|audio)\//i.test(contentType) && isInlineSafe(contentType)
 }
 
 /** The file page, or null if the file itself is the better answer. */
