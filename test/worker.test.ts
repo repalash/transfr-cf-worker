@@ -817,6 +817,38 @@ describe("access page", () => {
     expect(await bytes.text()).toBe("Hello, world!")
   })
 
+  it("gives a chat app's link previewer the media itself, and the page for other files", async () => {
+    // What Discord's previewer sends.
+    const headers = {
+      "user-agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
+    for (const type of ["video/mp4", "image/png", "audio/mpeg"]) {
+      const { url } = await upload("/media", "bytes", { "content-type": type })
+      const response = await call(new Request(url, { headers }))
+      expect(response.headers.get("content-type"), type).toBe(type)
+      expect(await response.text(), type).toBe("bytes")
+      const ranged = await call(new Request(url, { headers: { ...headers, range: "bytes=0-1" } }))
+      expect(ranged.status, type).toBe(206)
+      await ranged.body?.cancel()
+      // A browser opening the same link still gets the page.
+      const page = await call(new Request(url, { headers: NAVIGATION }))
+      expect(await page.text(), type).toContain("<!DOCTYPE html>")
+    }
+    for (const [name, type] of [
+      ["/app.zip", "application/zip"],
+      ["/notes.txt", "Text/Plain"],
+      ["/logo.svg", "image/svg+xml"],
+      ["/clip.mp4.pgp", "video/mp4"],
+    ]) {
+      const { url } = await upload(name, "bytes", { "content-type": type })
+      const html = await call(new Request(url, { headers })).then((r) => r.text())
+      expect(html, name).toContain(`<meta property="og:title" content="${name.slice(1)}">`)
+    }
+    const missing = await call(new Request("https://transfr.test/missing/clip.mp4", { headers }))
+    expect(missing.status).toBe(404)
+  })
+
   it("never puts an unsafe link or file name into the commands it shows", async () => {
     // Unsafe in sh ("$(", ";", "'") and in cmd.exe ("&"), where quoting would not help.
     for (const name of ["a;id;$(whoami)'x.txt", "x&calc.txt"]) {

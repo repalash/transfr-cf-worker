@@ -56,6 +56,9 @@ file. Forms are read into memory, so they share the lower size limit below.
 Only a browser *navigating* to a link gets the HTML file page (decided by
 `Sec-Fetch-Dest: document`, or `Accept: text/html` for clients that do not send
 it). `fetch()`, `<img>` and `<video>` in a browser get the bytes, like curl.
+Link previewers of chat apps send no `Sec-Fetch-Dest`: for an unencrypted
+picture, video or sound they get the bytes, so the chat can show it; for any
+other file they get the page, whose tags give the preview a name and size.
 
 The file page shows commands to copy. The file name and link in them come from
 the uploader, and shells do not agree on quoting (Windows `cmd.exe` ignores
