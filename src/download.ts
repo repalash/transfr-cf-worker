@@ -2,7 +2,7 @@ import type { Config } from "./config"
 import { corsHeaders } from "./cors"
 import { errorResponse, htmlResponse, isNavigation, NO_INDEX, notFound } from "./http"
 import { decodeFilename, filenameFromKey, isPendingUpload, parseExpiry } from "./keys"
-import { contentDisposition } from "./mime"
+import { contentDisposition, isInlineSafe } from "./mime"
 import { formatDuration } from "./format"
 import { renderAccessPage } from "./pages"
 import { siteResponse } from "./site"
@@ -38,7 +38,8 @@ export async function handleDownload(
   // what removes files. The worker never refuses or deletes one itself.
 
   if (!isHead && !url.searchParams.has("raw") && prefersAccessPage(request, url, config)) {
-    return await accessPageResponse(key, url, config)
+    const page = await accessPageResponse(request, key, url, config)
+    if (page) return page
   }
 
   if (isHead) {
@@ -98,7 +99,19 @@ function prefersAccessPage(request: Request, url: URL, config: Config): boolean 
   return isNavigation(request)
 }
 
-async function accessPageResponse(key: string, url: URL, config: Config): Promise<Response> {
+/**
+ * True for a picture, video or sound asked for without `Sec-Fetch-Dest`: a chat
+ * app's link previewer (Discord's sends a browser's Accept and User-Agent),
+ * which shows a player or the picture only when the link answers with the file.
+ * A browser older than the header shows the file itself. Other files keep the
+ * page, whose tags give the preview its name and size.
+ */
+function isMediaPreview(request: Request, contentType: string): boolean {
+  return !request.headers.has("sec-fetch-dest") && isInlineSafe(contentType) && !contentType.startsWith("text/")
+}
+
+/** The file page, or null if the file itself is the better answer. */
+async function accessPageResponse(request: Request, key: string, url: URL, config: Config): Promise<Response | null> {
   const object = await config.bucket.head(key)
   if (!object || isPendingUpload(object)) return notFound(formatDuration(config.fileTtlSeconds))
 
@@ -106,6 +119,7 @@ async function accessPageResponse(key: string, url: URL, config: Config): Promis
   const contentType = object.httpMetadata?.contentType ?? ""
   const encrypted =
     /\.(pgp|gpg|asc)$/i.test(filename) || url.searchParams.has("enc") || contentType.includes("pgp-encrypted")
+  if (!encrypted && isMediaPreview(request, contentType)) return null
   const fileUrl = `${url.origin}${url.pathname}`
 
   return htmlResponse(
